@@ -149,7 +149,7 @@
         const WHATSAPP_NUMBER = "212656533058";
 
         // 2. لصق رابط الـ CSV ديال Google Sheets هنا
-        const SHEET_CSV_URL = "https://drive.google.com/file/d/1JjPb7tYLBTS3A-sm_4P4cfilZn8Qojye/view?usp=drive_link";
+        const SHEET_CSV_URL = "https://drive.google.com/file/d/1JjPb7tYLBTS3A-sm_4P4cfilZn8Qojye/view?usp=drive_link=CSV";
 
         let products = [];
         let currentProduct = null;
