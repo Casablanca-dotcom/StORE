@@ -145,38 +145,70 @@
     </div>
 
     <script>
-        // 1. بدل هذا الرقم برقم الواتساب ديالك (بصيغة 212)
+        // 1. رقم الواتساب (بصيغة 212)
         const WHATSAPP_NUMBER = "212656533058";
 
-        // 2. لصق رابط الـ CSV ديال Google Sheets هنا
-        const SHEET_CSV_URL = "https://drive.google.com/file/d/1JjPb7tYLBTS3A-sm_4P4cfilZn8Qojye/view?usp=drive_link=CSV";
+        // 2. ملف CSV المرفوع في نفس مجلد GitHub Pages
+        const SHEET_CSV_URL = "products.csv";
 
         let products = [];
         let currentProduct = null;
 
-        // جلب المنتوجات من Google Sheets
+        function parseCsvLine(line) {
+            const cols = [];
+            let current = "";
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === "," && !inQuotes) {
+                    cols.push(current.trim());
+                    current = "";
+                } else {
+                    current += ch;
+                }
+            }
+            cols.push(current.trim());
+            return cols;
+        }
+
+        // جلب المنتوجات من products.csv
         async function loadProducts() {
             const statusEl = document.getElementById("status");
             try {
                 const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
                 const res = await fetch(SHEET_CSV_URL + separator + "t=" + Date.now(), { cache: "no-store" });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+
                 const text = await res.text();
                 const rows = text.trim().split(/\r?\n/).slice(1); // تجاهل السطر الأول (العناوين)
 
                 products = rows.map(row => {
-                    const cols = row.split(",").map(c => c.replace(/^"|"$/g, "").trim());
+                    const cols = parseCsvLine(row);
+                    const stockVal = (cols[3] || "oui").toLowerCase();
                     return {
                         name: cols[0] || "",
                         price: Number(cols[1]) || 0,
                         img: cols[2] || "",
-                        stock: (cols[3] || "oui").toLowerCase() === "oui"
+                        stock: !["non", "no", "false", "0"].includes(stockVal)
                     };
                 }).filter(p => p.name);
+
+                if (products.length === 0) {
+                    throw new Error("Empty CSV");
+                }
 
                 renderProducts();
                 statusEl.style.display = "none";
             } catch (e) {
-                statusEl.innerText = "وقع مشكل في تحميل المنتوجات. تأكد من رابط الـ CSV.";
+                statusEl.innerText = "وقع مشكل في تحميل المنتوجات. تأكد من ملف products.csv.";
             }
         }
 
@@ -187,7 +219,7 @@
             products.forEach((p, index) => {
                 container.innerHTML += `
                     <div class="card">
-                        <img src="${p.img}" alt="${p.name}" onerror="this.src='https://via.placeholder.com/130?text=USB'">
+                        <img src="${p.img}" alt="${p.name}" onerror="this.src='usb-32.jpg'">
                         <h3>${p.name}</h3>
                         <div class="price">${p.price} DH</div>
                         ${!p.stock ? '<div class="out">نفد المخزون مؤقتاً</div>' : ''}
