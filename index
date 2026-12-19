@@ -1,1 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجر كلي USB</title>
+    <style>
+        body {
+            font-family: Tahoma, Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 0;
+            padding: 15px;
+            color: #222;
+        }
+        .header {
+            text-align: center;
+            background: #0f172a;
+            color: #fff;
+            padding: 18px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+        .header h1 { margin: 0; font-size: 22px; }
+        .header p { margin: 5px 0 0; font-size: 13px; color: #cbd5e1; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 15px;
+        }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .card img {
+            width: 130px;
+            height: 130px;
+            object-fit: contain;
+            margin-bottom: 10px;
+            border-radius: 8px;
+        }
+        .card h3 { margin: 5px 0; font-size: 18px; }
+        .price {
+            font-size: 20px;
+            font-weight: bold;
+            color: #059669;
+            margin: 8px 0;
+        }
+        .btn {
+            background: #25D366;
+            color: white;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn:hover { background: #1ebe5d; }
+        .btn:disabled { background: #9ca3af; cursor: not-allowed; }
+        .out {
+            color: #dc2626;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        /* نافذة الطلب */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 360px;
+            box-sizing: border-box;
+        }
+        .modal-content input, .modal-content select {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+        .close {
+            color: #dc2626;
+            float: left;
+            font-size: 24px;
+            cursor: pointer;
+            font-weight: bold;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
 
+    <div class="header">
+        <h1>🔥 متجر كلي USB بأثمنة مناسبة</h1>
+        <p>جودة عالية • توصيل سريع • الدفع عند الاستلام</p>
+    </div>
+
+    <div id="status" style="text-align:center; padding:15px; font-weight:bold;">
+        جاري تحميل المنتوجات...
+    </div>
+
+    <div class="grid" id="products"></div>
+
+    <!-- نافذة تأكيد الطلب -->
+    <div class="modal" id="orderModal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3 id="selectedTitle" style="margin-top:0;"></h3>
+
+            <label>الاسم الكامل:</label>
+            <input type="text" id="custName" placeholder="مثال: أمين">
+
+            <label>المدينة:</label>
+            <input type="text" id="custCity" placeholder="مثال: الدار البيضاء">
+
+            <label>الكمية:</label>
+            <input type="number" id="custQty" value="1" min="1">
+
+            <label>اختيار إضافي:</label>
+            <select id="custOption">
+                <option value="خاوية (عادي)" data-extra="0">خاوية (عادي)</option>
+                <option value="عامرة بالقرآن الكريم (+10 DH)" data-extra="10">عامرة بالقرآن الكريم (+10 DH)</option>
+                <option value="عامرة بأغاني مختارة (+10 DH)" data-extra="10">عامرة بأغاني مختارة (+10 DH)</option>
+            </select>
+
+            <button class="btn" onclick="sendWhatsApp()">تأكيد الطلب عبر واتساب</button>
+        </div>
+    </div>
+
+    <script>
+        // 1. بدل هذا الرقم برقم الواتساب ديالك (بصيغة 212)
+        const WHATSAPP_NUMBER = "212600000000";
+
+        // 2. لصق رابط الـ CSV ديال Google Sheets هنا
+        const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/XXXX/pub?output=csv";
+
+        let products = [];
+        let currentProduct = null;
+
+        // جلب المنتوجات من Google Sheets
+        async function loadProducts() {
+            const statusEl = document.getElementById("status");
+            try {
+                const separator = SHEET_CSV_URL.includes("?") ? "&" : "?";
+                const res = await fetch(SHEET_CSV_URL + separator + "t=" + Date.now(), { cache: "no-store" });
+                const text = await res.text();
+                const rows = text.trim().split(/\r?\n/).slice(1); // تجاهل السطر الأول (العناوين)
+
+                products = rows.map(row => {
+                    const cols = row.split(",").map(c => c.replace(/^"|"$/g, "").trim());
+                    return {
+                        name: cols[0] || "",
+                        price: Number(cols[1]) || 0,
+                        img: cols[2] || "",
+                        stock: (cols[3] || "oui").toLowerCase() === "oui"
+                    };
+                }).filter(p => p.name);
+
+                renderProducts();
+                statusEl.style.display = "none";
+            } catch (e) {
+                statusEl.innerText = "وقع مشكل في تحميل المنتوجات. تأكد من رابط الـ CSV.";
+            }
+        }
+
+        // عرض المنتوجات في الصفحة
+        function renderProducts() {
+            const container = document.getElementById("products");
+            container.innerHTML = "";
+            products.forEach((p, index) => {
+                container.innerHTML += `
+                    <div class="card">
+                        <img src="${p.img}" alt="${p.name}" onerror="this.src='https://via.placeholder.com/130?text=USB'">
+                        <h3>${p.name}</h3>
+                        <div class="price">${p.price} DH</div>
+                        ${!p.stock ? '<div class="out">نفد المخزون مؤقتاً</div>' : ''}
+                        <button class="btn" ${!p.stock ? 'disabled' : ''} onclick="openModal(${index})">
+                            ${p.stock ? 'اطلب الآن' : 'غير متوفر'}
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        function openModal(index) {
+            currentProduct = products[index];
+            document.getElementById("selectedTitle").innerText = currentProduct.name;
+            document.getElementById("orderModal").style.display = "flex";
+        }
+
+        function closeModal() {
+            document.getElementById("orderModal").style.display = "none";
+        }
+
+        function sendWhatsApp() {
+            const name = document.getElementById("custName").value.trim();
+            const city = document.getElementById("custCity").value.trim();
+            const qty = Number(document.getElementById("custQty").value) || 1;
+            const optionSelect = document.getElementById("custOption");
+            const optionText = optionSelect.value;
+            const extra = Number(optionSelect.options[optionSelect.selectedIndex].dataset.extra) || 0;
+
+            if (!name || !city) {
+                alert("عافاك عمر الاسم والمدينة باش نأكدو الطلب.");
+                return;
+            }
+
+            const total = (currentProduct.price + extra) * qty;
+            const message = `سلام، بغيت نطلب:%0A` +
+                            `📦 *المنتوج:* ${currentProduct.name}%0A` +
+                            `🔢 *الكمية:* ${qty}%0A` +
+                            `⚙️ *النوع:* ${optionText}%0A` +
+                            `💰 *الثمن الإجمالي:* ${total} DH%0A` +
+                            `👤 *الاسم:* ${name}%0A` +
+                            `📍 *المدينة:* ${city}`;
+
+            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${message}`, "_blank");
+            closeModal();
+        }
+
+        loadProducts();
+    </script>
+</body>
+</html>
