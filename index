@@ -146,10 +146,10 @@
 
     <script>
         // 1. بدل هذا الرقم برقم الواتساب ديالك (بصيغة 212)
-        const WHATSAPP_NUMBER = "212600000000";
+        const WHATSAPP_NUMBER = "212656533058";
 
         // 2. لصق رابط الـ CSV ديال Google Sheets هنا
-        const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/XXXX/pub?output=csv";
+        const SHEET_CSV_URL = "https://drive.google.com/file/d/1JjPb7tYLBTS3A-sm_4P4cfilZn8Qojye/view?usp=drive_link";
 
         let products = [];
         let currentProduct = null;
